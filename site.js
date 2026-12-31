@@ -18,7 +18,7 @@
       v.ready.catch(() => {});
       v.finished.catch(() => {}).then(() => { if (spreading === v) { spreading = null; root.classList.remove('theme-spread'); } });
     }
-  const theme = $('#theme'), face = () => { theme.textContent = root.classList.contains('night') ? 'Day' : 'Night'; };
+  const theme = $('#theme'), face = () => { const night = root.classList.contains('night'); theme.textContent = night ? 'Day' : 'Night'; $('meta[name=theme-color]').content = night ? '#23243f' : '#e6e8e5'; };
   if (store('look') === 'night') root.classList.add('night');
   theme.addEventListener('click', e => themeSpread(e, () => { store('look', root.classList.toggle('night') ? 'night' : 'day'); face(); queue(); }));
   if (store('motion') === 'off') root.classList.add('calm'); // moving by default on every device; the footer switch turns it off
