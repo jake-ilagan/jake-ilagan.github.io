@@ -31,12 +31,17 @@ h2{font-size:clamp(2.5rem,6vw,5.5rem);line-height:1;letter-spacing:-.03em}
 .dock svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.dock i{left:0;top:5px;bottom:5px;opacity:0;background:#b5121b;transition:transform .34s cubic-bezier(.3,.9,.3,1),width .34s cubic-bezier(.3,.9,.3,1),opacity .2s}}
 
 /* the cover, which turns like a page over the contents */
-.cover{height:235vh;height:235svh}
-.cover-stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;perspective:2200px}
-.page{position:absolute;inset:0;overflow:hidden;background:radial-gradient(90% 90% at 50% 34%,color-mix(in srgb,var(--studio),#fff 42%),var(--studio) 70%);transform-origin:0 50%;transform:rotateY(calc(var(--p,0)*-96deg));box-shadow:0 0 4rem rgba(0,0,0,.35);touch-action:pan-y}
+.cover{height:280vh;height:280svh}
+.cover-stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+.page{position:absolute;inset:0;overflow:hidden;background:radial-gradient(90% 90% at 50% 34%,color-mix(in srgb,var(--studio),#fff 42%),var(--studio) 70%);touch-action:pan-y}
 html.night .page{background:radial-gradient(90% 90% at 50% 34%,#454878,#23243f 72%)}
 .page.gone{visibility:hidden}
-.turn-shade{position:absolute;inset:0;pointer-events:none;opacity:var(--p,0);background:linear-gradient(90deg,rgba(0,0,0,.65),rgba(0,0,0,.15))}
+/* the turning page: thin strips, each hinged on the one before it, so the paper can bend */
+.turning .page:not(.sheet *){visibility:hidden}
+.sheet{position:absolute;visibility:hidden;pointer-events:none;perspective:max(172vw,1000px)}.turning .sheet{visibility:visible}
+.sheet *{animation:none!important;transition:none!important}
+.strip{position:absolute;left:0;top:0;bottom:0;overflow:hidden;isolation:isolate;transform-origin:0 50%;will-change:transform;margin-right:-1px;padding-right:1px;box-sizing:content-box}
+.sheet .page{inset:auto;box-shadow:none}.strip>i{position:absolute}.over>i{background-color:color-mix(in srgb,var(--page),var(--studio) 45%)}.over>.page{visibility:hidden}html.night .over>i{background-color:#4b4e80}
 .masthead{position:absolute;left:50%;top:3.1rem;transform:translateX(-50%);font-size:min(41vw,60vh);line-height:.8;letter-spacing:-.045em;color:var(--red);font-weight:500;white-space:nowrap;padding-top:.06em}
 html.night .masthead{color:#c9141e}
 .look{position:absolute;left:50%;bottom:0;height:min(87vh,150vw);height:min(87svh,150vw);aspect-ratio:800/1232;transform:translateX(-50%)}
@@ -62,6 +67,14 @@ html.night .masthead{color:#c9141e}
 .about-lead{margin-top:1.8rem;max-width:27em;font-size:clamp(1.2rem,1.7vw,1.5rem);line-height:1.45;text-wrap:pretty}.about-lead::first-letter{font:500 4.6em/.72 Bodoni,Didot,serif;float:left;color:var(--red);padding:.07em .1em 0 0}
 .chapters{margin-top:4rem}.chapters li{display:grid;grid-template-columns:clamp(6rem,11vw,10.5rem) 1fr;gap:1rem;padding:1.6rem 0;border-top:1px solid var(--rule);opacity:.35;transition:opacity .6s}.chapters li.on{opacity:1}
 .chapters li>span{font:500 clamp(2rem,3.8vw,3.6rem)/1 Bodoni,Didot,serif;color:var(--red);letter-spacing:-.03em}.chapters h3{font-size:clamp(1.6rem,2.6vw,2.4rem);line-height:1.1}.chapters p{margin-top:.5rem;max-width:36em}.about .pill{margin-top:1.6rem}
+
+/* black on black */
+.noir{position:relative;overflow:clip;background:radial-gradient(60% 60% at 50% 45%,#1d1d20,#0f0f11 75%);color:#e6e7e3}
+.noir{padding:60px 0 0}.noir-in{position:relative;height:min(100svh - 60px,135vw);width:min(100%,105svh);margin:auto}
+.noir-in img{position:absolute;left:50%;bottom:2.5%;height:91%;width:auto;transform:translateX(-50%);filter:drop-shadow(0 0 2.2rem rgba(0,0,0,.85))}
+.noir-letters b{position:absolute;font:500 min(56svh,72vw)/.72 Bodoni,Didot,serif;background:linear-gradient(90deg,var(--g));-webkit-background-clip:text;background-clip:text;color:transparent;transform:translateY(calc((var(--n,.5) - .5)*var(--k)))}
+.noir-letters b:nth-child(1){--g:#e6e7e3 55%,#77787a;--k:-16vh;left:14%;top:3%}.noir-letters b:nth-child(2){--g:#77787a,#e6e7e3 60%;--k:9vh;right:5%;top:10%}
+.noir-letters b:nth-child(3){--g:#e6e7e3 45%,#66676a;--k:7vh;left:4%;bottom:5%}.noir-letters b:nth-child(4){--g:#66676a,#e6e7e3 55%;--k:-14vh;right:8%;bottom:3%}
 
 .marquee{overflow:hidden}.marquee>div{display:flex;width:max-content;animation:marquee 46s linear infinite}.marquee span{white-space:nowrap;padding-right:.35em;font-size:clamp(3.4rem,10vw,10rem);line-height:1.2;letter-spacing:-.03em}
 @keyframes marquee{to{transform:translateX(-50%)}}
@@ -102,7 +115,7 @@ dialog{border:0;padding:0;background:none;max-width:none;max-height:none}#bookin
 @media (max-width:1023px) and (orientation:portrait){
 .masthead{font-size:44vw;top:3.7rem}.look{height:min(76svh,150vw);bottom:5.5rem}
 .page::after{content:"";position:absolute;inset:auto 0 0;height:66%;pointer-events:none;background:linear-gradient(to top,var(--studio) 40%,color-mix(in srgb,var(--studio) 78%,transparent) 62%,transparent)}html.night .page::after{background:linear-gradient(to top,#23243f 40%,rgba(35,36,63,.78) 62%,transparent)}
-.lines{z-index:2;bottom:5.6rem;display:block}.lead h1{font-size:clamp(2.6rem,13.5vw,4rem);margin-bottom:.7rem}.side{width:auto;margin-top:.5rem}.side p{display:none}.date{display:none}.side button{margin:0}.lead .pill{padding:.75rem 1.1rem}.turn-shade{z-index:3}
+.lines{z-index:2;bottom:5.6rem;display:block}.lead h1{font-size:clamp(2.6rem,13.5vw,4rem);margin-bottom:.7rem}.side{width:auto;margin-top:.5rem}.side p{display:none}.date{display:none}.side button{margin:0}.lead .pill{padding:.75rem 1.1rem}
 }
 @media (min-width:600px) and (max-width:1023px) and (orientation:portrait){.look{height:min(80svh,130vw)}.lead h1{font-size:5.5rem}}
 @media (max-width:767px){
@@ -121,7 +134,7 @@ dialog{border:0;padding:0;background:none;max-width:none;max-height:none}#bookin
 .inside-in{padding:4.6rem 0 1.6rem}.inside h2{font-size:min(5.5rem,10vh)}.inside ol{margin-top:2vh}.inside li a{padding:.9vh 0}.inside li b{font-size:min(4rem,7vh)}.inside li strong{font-size:min(1.9rem,3.8vh)}}
 html:has(dialog[open]){overflow:hidden}
 html.calm{scroll-behavior:auto}html.calm :is(.line>span,.marquee>div,.deal,.beam,.star){animation:none!important}html.calm :is(.lit-word,.dock i,.chapters li){transition:none}
-html.calm .page{transform:none;opacity:calc(1 - var(--p,0))}html.calm .fin-card{transform:translate(-50%,-47%);opacity:calc(1 - var(--b,0)*3)}
+html.calm .page{opacity:calc(1 - var(--p,0))}html.calm .fin-card{transform:translate(-50%,-47%);opacity:calc(1 - var(--b,0)*3)}
 @media (max-width:767px){html.calm .fin-card{transform:translateX(-50%)}}
 
 /* ===== The collection: small covers on a round stage ===== */

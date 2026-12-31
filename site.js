@@ -27,7 +27,7 @@
   face(); label(); $('#copyear').textContent = new Date().getFullYear();
 
   const rot = $('[data-rotate]'), words = rot.dataset.rotate.split('|'); let n = 0;
-  setInterval(() => { if (document.hidden || calm()) return; rot.className = 'is-out'; setTimeout(() => { n = (n + 1) % words.length; rot.textContent = words[n]; rot.className = 'is-in'; }, calm() ? 0 : 350); }, 2600);
+  setInterval(() => { if (document.hidden || calm() || turned) return; rot.className = 'is-out'; setTimeout(() => { n = (n + 1) % words.length; rot.textContent = words[n]; rot.className = 'is-in'; }, calm() ? 0 : 350); }, 2600);
 
   const boxes = $$('[data-lightup]').map(box => ({ box, lit: [...box.querySelectorAll('p')].flatMap(p => { const w = p.textContent.trim().split(/\s+/).map(t => Object.assign(document.createElement('span'), { className: 'lit-word', textContent: t })); p.replaceChildren(...w.flatMap((el, i) => i ? [' ', el] : [el])); return w; }) }));
   const io = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('on', e.isIntersecting || e.boundingClientRect.top < 0)), { rootMargin: '0px 0px -38% 0px' });
@@ -37,23 +37,66 @@
   const cases = $$('.deal-list details');
   cases.forEach(d => { d.firstElementChild.addEventListener('click', e => { if (d.open && matchMedia('(min-width:900px)').matches) e.preventDefault(); }); });
 
+  $('#issue').textContent = new Date().toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });
   const cover = $('.cover'), page = $('.page'), sun = $('.sunrise'), fin = $('.fin'), bar = $('.topbar'), pill = $('.dock i'), items = $$('.dock a').map(a => [a, $(a.hash)]);
   const part = (q, from, to) => Math.min(1, Math.max(0, (q - from) / (to - from)));
   let queued = false, turned = 0;
+
+  // The turning page. It follows the scroll softly and bends like paper: the free edge lifts first and a wave runs through it
+  const stage = $('.cover-stage'), sheet = Object.assign(document.createElement('div'), { className: 'sheet', inert: true }), noir = $('.noir');
+  let strips = [], at = 0, last = 0, moving = 0, size = '';
+  const same = () => ['.red', '[data-rotate]', '.side button'].forEach(q => { const now = page.querySelector(q); sheet.querySelectorAll(q).forEach(el => { el.style.cssText = now.style.cssText; if (q !== '.red') el.textContent = now.textContent; }); });
+  const lean = 13 * Math.PI / 180; // the folds run slightly diagonal, so the bottom corner lifts first
+  const cutUp = () => {
+    const W = stage.clientWidth, H = stage.clientHeight; if (size === W + 'x' + H) return; size = W + 'x' + H;
+    const n = W < 768 ? 16 : 28, long = W * Math.cos(lean) + H * Math.sin(lean), tall = W * Math.sin(lean) + H * Math.cos(lean);
+    const copy = page.cloneNode(true); copy.classList.remove('gone'); copy.inert = false; copy.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+    sheet.style.cssText = `width:${long}px;height:${tall}px;left:${(W - long) / 2}px;top:${(H - tall) / 2}px;transform:rotate(${lean}rad)`;
+    strips = Array.from({ length: n }, (_, i) => {
+      const x = Math.round(long * i / n), w = Math.round(long * (i + 1) / n) - x, el = document.createElement('div'); el.className = 'strip'; el.style.width = w + 'px';
+      const at = `left:${(long - W) / 2 - x}px;top:${(tall - H) / 2}px;width:${W}px;height:${H}px;transform:rotate(${-lean}rad)`;
+      const pg = copy.cloneNode(true), tint = document.createElement('i'); pg.style.cssText = tint.style.cssText = at; el.append(pg, tint);
+      return { el, x, w, tint };
+    });
+    sheet.replaceChildren(...strips.map(s => s.el));
+  };
+  const bend = p => {
+    const soft = t => t * t * (3 - 2 * t), n = strips.length, wave = Math.sin(Math.PI * p);
+    const angle = s => ((112 + 48 * s) * soft(Math.min(1, Math.max(0, p * 1.75 - (1 - s) * .75))) + 27 * wave * Math.sin(Math.PI * 2 * (s * 1.05 - p * 1.25)) * s) * Math.PI / 180;
+    const front = d => Math.min(.62, Math.max(0, .5 * (1 - Math.cos(d)) + .22 * Math.sin(d))).toFixed(3), back = d => (.05 + .42 * Math.abs(Math.sin(d))).toFixed(3);
+    const shade = (f, d, e, s) => `linear-gradient(${90 + lean * 180 / Math.PI}deg,rgba(0,0,0,${f(d)}) ${s.x}px,rgba(0,0,0,${f(e)}) ${s.x + s.w}px)`;
+    let x = 0, y = 0; // each strip starts exactly where the one before it ends
+    strips.forEach((s, i) => {
+      const d = angle(i / n), e = angle((i + 1) / n), mid = (d + e) / 2;
+      s.el.style.transform = `translate3d(${x.toFixed(2)}px,0,${y.toFixed(2)}px) rotateY(${-mid}rad)`; x += s.w * Math.cos(mid); y += s.w * Math.sin(mid);
+      const over = mid > Math.PI / 2; s.el.classList.toggle('over', over); s.tint.style.backgroundImage = shade(over ? back : front, d, e, s); // past upright we see the back of the paper
+    });
+  };
+  const turn = now => {
+    const before = at; at += (turned - at) * (calm() ? 1 : 1 - Math.exp(-Math.min(50, now - last) / 110)); last = now;
+    if (Math.abs(turned - at) < .0008) at = turned;
+    const busy = at > 0 && at < 1 && !calm();
+    if (busy && !stage.classList.contains('turning')) { cutUp(); same(); }
+    if (busy) bend(at);
+    stage.classList.toggle('turning', busy); cover.style.setProperty('--p', at.toFixed(4)); page.classList.toggle('gone', at === 1); bar.classList.toggle('solid', at === 1 && sun.getBoundingClientRect().top > 32);
+    moving = at === turned ? 0 : requestAnimationFrame(turn); if (!at && before) wake();
+  };
+  const glide = () => { if (!moving && at !== turned) { last = performance.now() - 16; moving = requestAnimationFrame(turn); } };
   const update = () => {
     queued = false;
-    const vh = innerHeight, gone = -cover.getBoundingClientRect().top / vh; turned = part(gone, .04, .95);
-    cover.style.setProperty('--p', turned.toFixed(4)); page.classList.toggle('gone', turned === 1); page.inert = turned > .5; $('.inside').inert = !page.inert;
+    const vh = innerHeight, gone = -cover.getBoundingClientRect().top / vh; turned = part(gone, .03, 1.4);
+    glide(); page.inert = turned > .5; $('.inside').inert = !page.inert;
     const rise = fin.getBoundingClientRect().top;
-    boxes.forEach(({ box, lit }) => { const kind = box.dataset.lightup, on = Math.round(lit.length * (kind === 'rise' ? 1 - rise / (vh * .45) : part(gone, .55, 1.15))); lit.forEach((el, i) => el.classList.toggle('on', i < on)); });
+    boxes.forEach(({ box, lit }) => { const kind = box.dataset.lightup, on = Math.round(lit.length * (kind === 'rise' ? 1 - rise / (vh * .45) : part(gone, 1, 1.6))); lit.forEach((el, i) => el.classList.toggle('on', i < on)); });
     const s = sun.getBoundingClientRect(), pad = parseFloat(getComputedStyle(sun).paddingTop), q = part(-(s.top + pad) / (s.height - pad - vh), 0, 1);
     const beat = { a: part(q, .12, .4), k: part(q, .36, .56), b: part(q, .32, .7), c: part(q, .5, .76), d: part(q, .78, .92) };
     for (const k in beat) sun.style.setProperty('--' + k, beat[k].toFixed(3));
     $('.fin-copy').classList.toggle('fin-off', beat.a > .7); $('.fin-end').classList.toggle('fin-off', !beat.d);
+    const nr = noir.getBoundingClientRect(); noir.style.setProperty('--n', part(-nr.top, -vh, nr.height).toFixed(3));
     let now = null; items.forEach(([a, sec]) => { if (sec.getBoundingClientRect().top <= vh * .4) now = a; });
     items.forEach(([a]) => a === now ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
     pill.style.opacity = now ? 1 : 0; if (now) { pill.style.width = now.offsetWidth + 'px'; pill.style.transform = `translateX(${now.offsetLeft}px)`; }
-    bar.classList.toggle('solid', turned === 1 && s.top > 32); bar.classList.toggle('pale', beat.k > .5 || s.bottom < 32); bar.classList.toggle('dark', s.bottom < 32);
+    bar.classList.toggle('solid', at === 1 && s.top > 32); bar.classList.toggle('pale', beat.k > .5 || s.bottom < 32); bar.classList.toggle('dark', s.bottom < 32);
   };
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
   addEventListener('scroll', queue, { passive: true }); addEventListener('resize', queue); update();
@@ -72,13 +115,14 @@
     if (!aim.r && spot.r < .01) spot.r = 0; red.style.visibility = spot.r ? '' : 'hidden'; // close completely, leaving no speck
     red.style.setProperty('--x', spot.x * 100 + '%'); red.style.setProperty('--y', spot.y * 100 + '%'); red.style.setProperty('--r', spot.r * look.offsetWidth + 'px');
     const still = Math.abs(aim.r - spot.r) < .002 && Math.abs(aim.x - spot.x) + Math.abs(aim.y - spot.y) < .001;
-    if (turned < 1 && !document.hidden && (roam || !still || !met && !calm())) wake();
+    if (!turned && !document.hidden && (roam || !still || !met && !calm())) wake();
   };
   const wake = () => { if (!frame) frame = requestAnimationFrame(paint); };
   page.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') met = true; else touched = performance.now(); place(e); wake(); }, { passive: true });
   page.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { touched = performance.now(); place(e); wake(); } }, { passive: true });
   page.addEventListener('pointerleave', () => { aim.on = false; wake(); });
   swap.addEventListener('click', () => { full = !full; swap.setAttribute('aria-pressed', full); swap.textContent = full ? 'Back to black' : 'See the red suit'; wake(); });
+  stage.append(sheet); cutUp(); let settle; addEventListener('resize', () => { clearTimeout(settle); settle = setTimeout(cutUp, 200); });
   addEventListener('scroll', wake, { passive: true }); document.addEventListener('visibilitychange', wake); wake();
 
   // Booking and form (links live in config.js)
@@ -88,7 +132,6 @@
   document.addEventListener('click', e => { if (!e.target.closest('[data-book]')) return;
     $('#bookBody').innerHTML = SITE.calendar ? `<p class="slow">My calendar can take a few seconds to open. Nothing showing? ${mail}.</p>` + embed(SITE.calendar.split('?')[0] + '?gv=true', 'Pick a time') : `<p class="wait">Online booking is almost ready. ${mail} and I'll send you a time.</p>`; booking.showModal(); });
   $('#bookX').addEventListener('click', () => booking.close()); booking.addEventListener('close', () => { $('#bookBody').innerHTML = ''; });
-  $('#issue').textContent = new Date().toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });
 
   // Tools stage
   {
