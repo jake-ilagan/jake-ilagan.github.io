@@ -21,13 +21,13 @@
   const theme = $('#theme'), face = () => { theme.textContent = root.classList.contains('night') ? 'Day' : 'Night'; };
   if (store('look') === 'night') root.classList.add('night');
   theme.addEventListener('click', e => themeSpread(e, () => { store('look', root.classList.toggle('night') ? 'night' : 'day'); face(); queue(); }));
-  if ((store('motion') || (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'on')) === 'off') root.classList.add('calm');
+  if (store('motion') === 'off') root.classList.add('calm'); // moving by default on every device; the footer switch turns it off
   const sw = $('#motion'), label = () => { sw.textContent = 'Animations: ' + (calm() ? 'off' : 'on'); };
   sw.addEventListener('click', () => { store('motion', root.classList.toggle('calm') ? 'off' : 'on'); label(); });
   face(); label(); $('#copyear').textContent = new Date().getFullYear();
 
   const rot = $('[data-rotate]'), words = rot.dataset.rotate.split('|'); let n = 0;
-  setInterval(() => { if (document.hidden ) return; rot.className = 'is-out'; setTimeout(() => { n = (n + 1) % words.length; rot.textContent = words[n]; rot.className = 'is-in'; }, calm() ? 0 : 350); }, 2600);
+  setInterval(() => { if (document.hidden || calm()) return; rot.className = 'is-out'; setTimeout(() => { n = (n + 1) % words.length; rot.textContent = words[n]; rot.className = 'is-in'; }, calm() ? 0 : 350); }, 2600);
 
   const boxes = $$('[data-lightup]').map(box => ({ box, lit: [...box.querySelectorAll('p')].flatMap(p => { const w = p.textContent.trim().split(/\s+/).map(t => Object.assign(document.createElement('span'), { className: 'lit-word', textContent: t })); p.replaceChildren(...w.flatMap((el, i) => i ? [' ', el] : [el])); return w; }) }));
   const io = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('on', e.isIntersecting || e.boundingClientRect.top < 0)), { rootMargin: '0px 0px -38% 0px' });
@@ -35,7 +35,7 @@
 
   // One case open at a time, and never an empty table on computers
   const cases = $$('.deal-list details');
-  cases.forEach(d => { d.addEventListener('toggle', () => { if (d.open) cases.forEach(x => { if (x !== d) x.open = false; }); }); d.firstElementChild.addEventListener('click', e => { if (d.open && matchMedia('(min-width:900px)').matches) e.preventDefault(); }); });
+  cases.forEach(d => { d.firstElementChild.addEventListener('click', e => { if (d.open && matchMedia('(min-width:900px)').matches) e.preventDefault(); }); });
 
   const cover = $('.cover'), page = $('.page'), sun = $('.sunrise'), fin = $('.fin'), bar = $('.topbar'), pill = $('.dock i'), items = $$('.dock a').map(a => [a, $(a.hash)]);
   const part = (q, from, to) => Math.min(1, Math.max(0, (q - from) / (to - from)));
@@ -43,7 +43,7 @@
   const update = () => {
     queued = false;
     const vh = innerHeight, gone = -cover.getBoundingClientRect().top / vh; turned = part(gone, .04, .95);
-    cover.style.setProperty('--p', turned.toFixed(4)); page.classList.toggle('gone', turned === 1); page.inert = turned > .5;
+    cover.style.setProperty('--p', turned.toFixed(4)); page.classList.toggle('gone', turned === 1); page.inert = turned > .5; $('.inside').inert = !page.inert;
     const rise = fin.getBoundingClientRect().top;
     boxes.forEach(({ box, lit }) => { const kind = box.dataset.lightup, on = Math.round(lit.length * (kind === 'rise' ? 1 - rise / (vh * .45) : part(gone, .55, 1.15))); lit.forEach((el, i) => el.classList.toggle('on', i < on)); });
     const s = sun.getBoundingClientRect(), pad = parseFloat(getComputedStyle(sun).paddingTop), q = part(-(s.top + pad) / (s.height - pad - vh), 0, 1);
@@ -53,7 +53,7 @@
     let now = null; items.forEach(([a, sec]) => { if (sec.getBoundingClientRect().top <= vh * .4) now = a; });
     items.forEach(([a]) => a === now ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
     pill.style.opacity = now ? 1 : 0; if (now) { pill.style.width = now.offsetWidth + 'px'; pill.style.transform = `translateX(${now.offsetLeft}px)`; }
-    bar.classList.toggle('solid', turned === 1 && s.top > 32); bar.classList.toggle('pale', beat.k > .5 || s.bottom < 32);
+    bar.classList.toggle('solid', turned === 1 && s.top > 32); bar.classList.toggle('pale', beat.k > .5 || s.bottom < 32); bar.classList.toggle('dark', s.bottom < 32);
   };
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
   addEventListener('scroll', queue, { passive: true }); addEventListener('resize', queue); update();
@@ -66,7 +66,8 @@
     frame = 0;
     const roam = !calm() && !full && !met && now - touched > 1500; // moves by itself until someone uses it
     if (roam) { aim.x = .5 + .2 * Math.sin(now / 1500); aim.y = .36 + .22 * Math.sin(now / 1130 + 1); }
-    aim.r = full ? 1.9 : roam || aim.on ? .27 : 0;
+    if (full) { aim.x = .5; aim.y = .35; } // centred, so the whole outfit and hat show
+    aim.r = full ? 2.1 : roam || aim.on ? .27 : 0;
     const k = calm() ? 1 : .13; for (const q of ['x', 'y', 'r']) spot[q] += (aim[q] - spot[q]) * (q === 'r' ? k * (full ? .5 : .8) : k);
     if (!aim.r && spot.r < .01) spot.r = 0; red.style.visibility = spot.r ? '' : 'hidden'; // close completely, leaving no speck
     red.style.setProperty('--x', spot.x * 100 + '%'); red.style.setProperty('--y', spot.y * 100 + '%'); red.style.setProperty('--r', spot.r * look.offsetWidth + 'px');
@@ -81,8 +82,9 @@
   addEventListener('scroll', wake, { passive: true }); document.addEventListener('visibilitychange', wake); wake();
 
   // Booking and form (links live in config.js)
-  const SITE = window.SITE || {}, mail = `<a href="mailto:londonjake.ilagan@gmail.com">Email me at londonjake.ilagan@gmail.com</a>`, embed = (u, t) => `<iframe src="${u}" title="${t}"></iframe>`, booking = $('#booking');
-  $$('[data-form]').forEach(d => { d.innerHTML = SITE.form ? embed(SITE.form.split('?')[0] + '?embedded=true', 'Discovery form') : `<p class="wait">My form is almost ready. ${mail} and tell me what you need.</p>`; });
+  const SITE = window.SITE || {}, mail = `<a href="mailto:londonjake.ilagan@gmail.com">Email me at londonjake.ilagan@gmail.com</a>`, embed = (u, t, more = '') => `<iframe src="${u}" title="${t}" ${more}></iframe>`, booking = $('#booking');
+  $$('[data-form]').forEach(d => { d.innerHTML = SITE.form ? embed(SITE.form.split('?')[0] + '?embedded=true', 'Discovery form', 'loading="lazy"') : `<p class="wait">My form is almost ready. ${mail} and tell me what you need.</p>`; });
+  let loads = 0; $('[data-form] iframe')?.addEventListener('load', () => { if (loads++) $('#s-form').scrollIntoView(); }); // after sending, show the thank-you at the top
   document.addEventListener('click', e => { if (!e.target.closest('[data-book]')) return;
     $('#bookBody').innerHTML = SITE.calendar ? `<p class="slow">My calendar can take a few seconds to open. Nothing showing? ${mail}.</p>` + embed(SITE.calendar.split('?')[0] + '?gv=true', 'Pick a time') : `<p class="wait">Online booking is almost ready. ${mail} and I'll send you a time.</p>`; booking.showModal(); });
   $('#bookX').addEventListener('click', () => booking.close()); booking.addEventListener('close', () => { $('#bookBody').innerHTML = ''; });
