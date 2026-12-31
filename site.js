@@ -44,7 +44,7 @@
 
   // The turning page. It follows the scroll softly and bends like paper: the free edge lifts first and a wave runs through it
   const stage = $('.cover-stage'), sheet = Object.assign(document.createElement('div'), { className: 'sheet', inert: true }), noir = $('.noir');
-  let strips = [], at = 0, last = 0, moving = 0, size = '';
+  let strips = [], at = 0, last = 0, moving = 0, size = '', eye = [0, 0];
   const same = () => ['.red', '[data-rotate]', '.side button'].forEach(q => { const now = page.querySelector(q); sheet.querySelectorAll(q).forEach(el => { el.style.cssText = now.style.cssText; if (q !== '.red') el.textContent = now.textContent; }); });
   const lean = 13 * Math.PI / 180; // the folds run slightly diagonal, so the bottom corner lifts first
   const cutUp = () => {
@@ -58,7 +58,7 @@
       const pg = copy.cloneNode(true), tint = document.createElement('i'); pg.style.cssText = tint.style.cssText = at; el.append(pg, tint);
       return { el, x, w, tint };
     });
-    sheet.replaceChildren(...strips.map(s => s.el));
+    sheet.replaceChildren(...strips.map(s => s.el)); eye = [long / 2, parseFloat(getComputedStyle(sheet).perspective)];
   };
   const bend = p => {
     const soft = t => t * t * (3 - 2 * t), n = strips.length, wave = Math.sin(Math.PI * p);
@@ -68,8 +68,9 @@
     let x = 0, y = 0; // each strip starts exactly where the one before it ends
     strips.forEach((s, i) => {
       const d = angle(i / n), e = angle((i + 1) / n), mid = (d + e) / 2;
+      const over = Math.cos(mid) * (eye[1] - y) < Math.sin(mid) * (eye[0] - x); // from where the viewer sits, is this the back of the paper?
       s.el.style.transform = `translate3d(${x.toFixed(2)}px,0,${y.toFixed(2)}px) rotateY(${-mid}rad)`; x += s.w * Math.cos(mid); y += s.w * Math.sin(mid);
-      const over = mid > Math.PI / 2; s.el.classList.toggle('over', over); s.tint.style.backgroundImage = shade(over ? back : front, d, e, s); // past upright we see the back of the paper
+      s.el.classList.toggle('over', over); s.tint.style.backgroundImage = shade(over ? back : front, d, e, s);
     });
   };
   const turn = now => {
